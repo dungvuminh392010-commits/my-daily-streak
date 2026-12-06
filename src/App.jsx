@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Bell,
   CheckCircle2,
   Circle,
   Flame,
@@ -35,6 +36,33 @@ export default function App() {
   const [xp, setXp] = useState(0);
   const [newHabitTitle, setNewHabitTitle] = useState("");
   const [newHabitXp, setNewHabitXp] = useState(25);
+  const [toast, setToast] = useState("");
+  const [notifPermission, setNotifPermission] = useState(() =>
+    typeof window !== "undefined" && "Notification" in window
+      ? Notification.permission
+      : "unsupported"
+  );
+
+  const toastTimerRef = useRef(null);
+
+  const showToast = (msg) => {
+    setToast(msg);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast(""), 2400);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.register("/sw.js").catch(() => {
+      // Bỏ qua lỗi đăng ký SW trên môi trường không hỗ trợ
+    });
+  }, []);
 
   useEffect(() => {
     try {
@@ -92,11 +120,15 @@ export default function App() {
     let nextLastDate = lastStreakDate;
 
     if (allDoneNow && !wasAllDoneBefore) {
-      nextStreak = lastStreakDate === yesterdayKey ? streak + 1 : Math.max(1, streak + 1);
+      nextStreak =
+        lastStreakDate === yesterdayKey ? streak + 1 : Math.max(1, streak + 1);
       nextLastDate = todayKey;
+      showToast(`Trọn vẹn hôm nay! Chuỗi ${nextStreak} ngày 🔥`);
     } else if (!allDoneNow && wasAllDoneBefore && lastStreakDate === todayKey) {
       nextStreak = Math.max(0, streak - 1);
       nextLastDate = yesterdayKey;
+    } else if (!isDone) {
+      showToast(`+${habit.xp} XP`);
     }
 
     setCompletions((prev) => ({ ...prev, [todayKey]: nextIds }));
@@ -115,6 +147,7 @@ export default function App() {
     ]);
     setNewHabitTitle("");
     setNewHabitXp(25);
+    showToast("Đã thêm thói quen mới");
   };
 
   const handleDeleteHabit = (id) => {
@@ -123,6 +156,7 @@ export default function App() {
       ...prev,
       [todayKey]: (prev[todayKey] || []).filter((doneId) => doneId !== id),
     }));
+    showToast("Đã xóa thói quen");
   };
 
   const handleResetToday = () => {
@@ -136,21 +170,85 @@ export default function App() {
       setStreak((prev) => Math.max(0, prev - 1));
       setLastStreakDate(yesterdayKey);
     }
+    showToast("Đã đặt lại hôm nay");
+  };
+
+  const triggerTestNotification = async (currentStreak, doneCount, allCount) => {
+    const bodyText = `Chuỗi ${currentStreak} ngày • Hôm nay hoàn thành ${doneCount}/${allCount} mục tiêu.`;
+    if ("serviceWorker" in navigator) {
+      const reg = await navigator.serviceWorker.ready;
+      await reg.showNotification("MY DAILY STREAK", {
+        body: bodyText,
+        tag: "daily-streak-reminder",
+      });
+    } else {
+      new Notification("MY DAILY STREAK", { body: bodyText });
+    }
+  };
+
+  const handleReminderClick = async () => {
+    if (typeof window === "undefined" || !("Notification" in window)) {
+      showToast("Trình duyệt này chưa hỗ trợ thông báo");
+      return;
+    }
+
+    try {
+      if (Notification.permission === "granted") {
+        setNotifPermission("granted");
+        await triggerTestNotification(streak, completedCount, totalCount);
+        showToast("Đã gửi thông báo nhắc nhở!");
+        return;
+      }
+
+      if (Notification.permission === "denied") {
+        setNotifPermission("denied");
+        showToast("Thông báo đang bị chặn trong cài đặt trình duyệt");
+        return;
+      }
+
+      const result = await Notification.requestPermission();
+      setNotifPermission(result);
+      if (result === "granted") {
+        await triggerTestNotification(streak, completedCount, totalCount);
+        showToast("Đã bật nhắc nhở thành công!");
+      } else {
+        showToast("Bạn chưa cấp quyền thông báo");
+      }
+    } catch {
+      showToast("Không thể gửi thông báo lúc này");
+    }
   };
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 pb-12">
       <div className="mx-auto max-w-md px-4 pt-6">
-        <div className="mb-5">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/15 border border-sky-400/30 px-3 py-1 text-xs font-semibold text-sky-300">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>DAILY STREAK</span>
+        <div className="flex items-start justify-between gap-3 mb-5">
+          <div>
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/15 border border-sky-400/30 px-3 py-1 text-xs font-semibold text-sky-300">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>PWA DAILY STREAK</span>
+            </div>
+            <h1 className="text-2xl font-extrabold tracking-tight text-white mt-2">
+              MY DAILY STREAK
+            </h1>
+            <p className="text-xs text-slate-400 mt-0.5">Ngày {todayKey}</p>
           </div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-white mt-2">
-            MY DAILY STREAK
-          </h1>
-          <p className="text-xs text-slate-400 mt-0.5">Ngày {todayKey}</p>
+
+          <button
+            type="button"
+            onClick={handleReminderClick}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 px-3 py-2.5 text-xs font-semibold text-slate-200 shrink-0"
+          >
+            <Bell className="w-4 h-4 text-sky-400" />
+            <span>{notifPermission === "granted" ? "Nhắc ngay" : "Nhắc nhở"}</span>
+          </button>
         </div>
+
+        {toast && (
+          <div className="mb-4 rounded-xl bg-sky-500/15 border border-sky-400/30 px-3.5 py-2 text-center text-xs font-semibold text-sky-200">
+            {toast}
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-3 mb-4">
           <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4">
@@ -294,4 +392,4 @@ export default function App() {
       </div>
     </div>
   );
-               }
+      }
