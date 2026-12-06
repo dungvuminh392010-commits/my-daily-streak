@@ -1,0 +1,25 @@
+{
+  "name": "MY DAILY STREAK",
+  "short_name": "DailyStreak",
+  "description": "Ứng dụng theo dõi thói quen, chuỗi ngày và XP hằng ngày",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#020617",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%23020617'/%3E%3Ccircle cx='96' cy='96' r='58' fill='%230ea5e9' fill-opacity='0.2'/%3E%3Cpath d='M96 42c18 22 36 39 36 62a36 36 0 1 1-72 0c0-15 8-28 18-39 2 10 8 15 14 15-4-14 0-28 4-38z' fill='%23fbbf24'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='108' fill='%23020617'/%3E%3Ccircle cx='256' cy='256' r='154' fill='%230ea5e9' fill-opacity='0.2'/%3E%3Cpath d='M256 112c48 58 96 104 96 165a96 96 0 1 1-192 0c0-40 21-75 48-104 5 27 21 40 37 40-11-37 0-75 11-101z' fill='%23fbbf24'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
